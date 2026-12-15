@@ -139,3 +139,7 @@ Network-Speed-Indicator/
 ## License
 
 Licensed under the [MIT License](LICENSE).
+
+---
+
+*All code in this project was created using **Gemini 4 Hydrogen**.*

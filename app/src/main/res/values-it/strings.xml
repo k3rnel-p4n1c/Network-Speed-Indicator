@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Network Speed Indicator</string>
+    <string name="accessibility_service_label">Network Speed Indicator</string>
+    <string name="accessibility_service_description">Mostra la velocità di download e upload in tempo reale nell\'angolo in alto a destra della status bar, a sinistra delle icone di sistema. Non legge né raccoglie il contenuto dello schermo.</string>
+    <string name="qs_tile_label">Velocità rete</string>
+
+    <string name="header_subtitle">Monitor velocità nella status bar</string>
+    <string name="status_active">Attivo nella status bar</string>
+    <string name="status_paused">Overlay in pausa</string>
+    <string name="status_needs_permission">Permesso accessibilità richiesto</string>
+    <string name="status_needs_permission_desc">Per mostrare la velocità nella parte destra della status bar (a sinistra di batteria e Wi-Fi) su Android 14–17, attiva "Network Speed Indicator" nelle impostazioni di accessibilità.</string>
+    <string name="restricted_hint_title">Installata tramite APK?</string>
+    <string name="restricted_hint_body">Se Android blocca l\'attivazione con "Impostazione con restrizioni", apri Info app, tocca il menu ⋮ in alto a destra e seleziona "Consenti impostazioni con restrizioni".</string>
+    <string name="btn_open_accessibility">Apri accessibilità</string>
+    <string name="btn_open_app_info">Info app</string>
+    <string name="btn_show_overlay">Mostra nella status bar</string>
+
+    <string name="preview_title">Anteprima status bar</string>
+    <string name="preview_live_download">Download</string>
+    <string name="preview_live_upload">Upload</string>
+    <string name="preview_bg_light">Chiaro</string>
+    <string name="preview_bg_dark">Scuro</string>
+
+    <string name="section_units">Unità e formato</string>
+    <string name="unit_type_label">Unità di misura</string>
+    <string name="unit_bits">Bit (Mbps)</string>
+    <string name="unit_bytes">Byte (MB/s)</string>
+    <string name="base_label">Scala di calcolo</string>
+    <string name="base_decimal">1000 (SI)</string>
+    <string name="base_binary">1024 (IEC)</string>
+    <string name="compact_unit_title">Suffisso compatto</string>
+    <string name="compact_unit_desc">Usa etichette brevi (es. 12.4M invece di 12.4 MB/s)</string>
+
+    <string name="section_layout">Direzione e frecce</string>
+    <string name="direction_mode_label">Velocità mostrate</string>
+    <string name="dir_both">Entrambe (impilate)</string>
+    <string name="dir_download">Solo download</string>
+    <string name="dir_upload">Solo upload</string>
+    <string name="stacked_order_label">Ordine verticale</string>
+    <string name="order_dl_top">↓ Download sopra</string>
+    <string name="order_ul_top">↑ Upload sopra</string>
+    <string name="show_arrows_title">Mostra frecce direzionali</string>
+    <string name="show_arrows_desc">Mostra ↓ per il download e ↑ per l\'upload</string>
+    <string name="arrow_style_label">Stile frecce</string>
+    <string name="arrow_slim">Sottili (↓ ↑)</string>
+    <string name="arrow_triangle">Piene (▼ ▲)</string>
+
+    <string name="section_appearance">Stile e posizione status bar</string>
+    <string name="color_mode_label">Colore testo</string>
+    <string name="color_auto">Auto</string>
+    <string name="color_white">Bianco</string>
+    <string name="color_black">Scuro</string>
+    <string name="color_accent">Dinamico</string>
+    <string name="font_weight_label">Spessore font</string>
+    <string name="weight_normal">Normale</string>
+    <string name="weight_medium">Medio</string>
+    <string name="weight_semibold">Semi-bold</string>
+    <string name="text_size_label">Dimensione testo</string>
+    <string name="right_offset_label">Distanza dal bordo destro</string>
+    <string name="right_offset_hint">Regola per allineare l\'indicatore a sinistra di Wi-Fi, 5G e batteria</string>
+    <string name="vertical_offset_label">Allineamento verticale</string>
+
+    <string name="section_behavior">Comportamento</string>
+    <string name="hide_idle_title">Nascondi se inattivo</string>
+    <string name="hide_idle_desc">Nasconde l\'indicatore sotto 1 KB/s di traffico</string>
+    <string name="show_lockscreen_title">Mostra nella schermata di blocco</string>
+    <string name="show_lockscreen_desc">Mostra l\'indicatore anche quando il dispositivo è bloccato</string>
+    <string name="refresh_interval_label">Frequenza aggiornamento</string>
+    <string name="reset_defaults">Ripristina valori predefiniti</string>
+</resources>

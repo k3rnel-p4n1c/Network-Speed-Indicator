@@ -2,6 +2,7 @@ package com.networkspeed.indicator.service
 
 import android.accessibilityservice.AccessibilityService
 import android.app.KeyguardManager
+import android.app.NotificationManager
 import android.app.WallpaperColors
 import android.app.WallpaperManager
 import android.content.BroadcastReceiver
@@ -12,6 +13,10 @@ import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.TypedValue
@@ -20,6 +25,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -49,6 +55,7 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
     private lateinit var windowManager: WindowManager
     private lateinit var powerManager: PowerManager
     private lateinit var keyguardManager: KeyguardManager
+    private lateinit var connectivityManager: ConnectivityManager
     private var wallpaperManager: WallpaperManager? = null
 
     private val speedMonitor = NetworkSpeedMonitor()
@@ -65,13 +72,60 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
     private var isFullscreenHidden = false
     private var isShadeHidden = false
     private var isIdleHidden = false
+    private var isInternetConnected = true
     private var lastAppliedColor: Int? = null
+    private var lastSystemIconsLeftPx: Int? = null
+    private var lastCenterCutoutRightPx: Int? = null
     private var screenReceiverRegistered = false
+    private var networkCallbackRegistered = false
     private var lastEventProcessMs = 0L
 
     private val screenStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             updateOverlayState()
+            val action = intent?.action
+            if (action == AudioManager.RINGER_MODE_CHANGED_ACTION ||
+                action == NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED
+            ) {
+                scheduleRecheck()
+            }
+        }
+    }
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            serviceScope.launch {
+                isInternetConnected = checkInternetConnected()
+                updateOverlayState()
+                scheduleRecheck()
+            }
+        }
+
+        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+            val valid = isValidInternetCapabilities(networkCapabilities)
+            serviceScope.launch {
+                if (valid != isInternetConnected) {
+                    isInternetConnected = valid
+                }
+                updateOverlayState()
+                scheduleRecheck()
+            }
+        }
+
+        override fun onLost(network: Network) {
+            serviceScope.launch {
+                isInternetConnected = checkInternetConnected()
+                updateOverlayState()
+                scheduleRecheck()
+            }
+        }
+
+        override fun onUnavailable() {
+            serviceScope.launch {
+                isInternetConnected = false
+                updateOverlayState()
+                scheduleRecheck()
+            }
         }
     }
 
@@ -83,12 +137,21 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         powerManager = getSystemService(POWER_SERVICE) as PowerManager
         keyguardManager = getSystemService(KEYGUARD_SERVICE) as KeyguardManager
+        connectivityManager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
         wallpaperManager = runCatching { WallpaperManager.getInstance(this) }.getOrNull()
+
+        isInternetConnected = checkInternetConnected()
+        runCatching {
+            connectivityManager.registerDefaultNetworkCallback(networkCallback)
+            networkCallbackRegistered = true
+        }
 
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_USER_PRESENT)
+            addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
+            addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
         }
         runCatching {
             registerReceiver(screenStateReceiver, filter, RECEIVER_NOT_EXPORTED)
@@ -158,6 +221,10 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
         if (screenReceiverRegistered) {
             runCatching { unregisterReceiver(screenStateReceiver) }
             screenReceiverRegistered = false
+        }
+        if (networkCallbackRegistered) {
+            runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
+            networkCallbackRegistered = false
         }
         if (::preferences.isInitialized) {
             preferences.unregister()
@@ -249,7 +316,11 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
         val bottomView = bottomTextView ?: return
 
         params.height = getStatusBarHeightPx()
-        params.x = getRightCutoutInsetPx() + dpToPx(config.rightOffsetDp)
+        params.x = resolveTargetRightOffsetPx(
+            config = config,
+            screenWidth = windowManager.currentWindowMetrics.bounds.width(),
+            root = root
+        )
         params.y = dpToPx(config.verticalOffsetDp)
 
         val typeface = Typeface.create(Typeface.SANS_SERIF, config.fontWeight.cssWeight, false)
@@ -291,6 +362,17 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
                     }
 
                     if (root != null) {
+                        if (currentConfig.autoAlignStatusBar && !isFullscreenHidden && !isShadeHidden) {
+                            val currentWindows = runCatching { windows }.getOrNull()
+                            val statusBarWin = currentWindows?.let { findStatusBarWindow(it, getStatusBarHeightPx()) }
+                            if (statusBarWin != null) {
+                                updateAutoAnchorFromStatusBar(
+                                    statusBarWin = statusBarWin,
+                                    screenWidth = windowManager.currentWindowMetrics.bounds.width(),
+                                    root = root
+                                )
+                            }
+                        }
                         updateRootVisibility(root)
                     }
                 } else {
@@ -330,13 +412,13 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
             }
 
             // Always hide in fullscreen when the system status bar disappears
-            val hasTopSystemBar = currentWindows.any { win ->
-                if (win.type != AccessibilityWindowInfo.TYPE_SYSTEM) return@any false
-                win.getBoundsInScreen(rect)
-                rect.top <= 4 && rect.height() in 1..(statusBarHeight * 3)
-            }
+            val statusBarWin = findStatusBarWindow(currentWindows, statusBarHeight)
+            val hasTopSystemBar = statusBarWin != null
             if (hasTopSystemBar) {
                 seenSystemStatusBar = true
+                if (currentConfig.autoAlignStatusBar) {
+                    updateAutoAnchorFromStatusBar(statusBarWin!!, screenWidth, root)
+                }
             }
             val hasFullscreenApp = currentWindows.any { win ->
                 if (win.type == AccessibilityWindowInfo.TYPE_SYSTEM ||
@@ -359,9 +441,11 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
 
     private fun updateRootVisibility(root: FrameLayout) {
         val lockedHidden = !currentConfig.showOnLockscreen && keyguardManager.isKeyguardLocked
+        val offlineHidden = currentConfig.hideWhenOffline && !isInternetConnected
         val shouldShow = currentConfig.isEnabled &&
             powerManager.isInteractive &&
             !lockedHidden &&
+            !offlineHidden &&
             !isShadeHidden &&
             !isFullscreenHidden &&
             !isIdleHidden
@@ -370,6 +454,141 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
         if (root.visibility != targetVisibility) {
             root.visibility = targetVisibility
         }
+    }
+
+    private fun checkInternetConnected(): Boolean {
+        val active = connectivityManager.activeNetwork ?: return false
+        val caps = connectivityManager.getNetworkCapabilities(active) ?: return false
+        return isValidInternetCapabilities(caps)
+    }
+
+    private fun isValidInternetCapabilities(caps: NetworkCapabilities): Boolean {
+        val hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        val isValidated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        val hasAllowedTransport =
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ||
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        return hasInternet && isValidated && hasAllowedTransport
+    }
+
+    private fun findStatusBarWindow(
+        currentWindows: List<AccessibilityWindowInfo>,
+        statusBarHeight: Int
+    ): AccessibilityWindowInfo? {
+        val rect = Rect()
+        return currentWindows.firstOrNull { win ->
+            if (win.type != AccessibilityWindowInfo.TYPE_SYSTEM) return@firstOrNull false
+            win.getBoundsInScreen(rect)
+            rect.top <= 4 && rect.height() in 1..(statusBarHeight * 3)
+        }
+    }
+
+    private fun updateAutoAnchorFromStatusBar(
+        statusBarWin: AccessibilityWindowInfo,
+        screenWidth: Int,
+        root: FrameLayout
+    ) {
+        val sbRoot = statusBarWin.root ?: return
+        val rect = Rect()
+
+        val anchorLeft = readRightClusterLeftPx(sbRoot, screenWidth, rect)
+        if (anchorLeft != null) {
+            lastSystemIconsLeftPx = anchorLeft
+        }
+
+        val cutoutRight = readCenterCutoutRightPx(sbRoot, screenWidth, rect)
+        if (cutoutRight != null) {
+            lastCenterCutoutRightPx = cutoutRight
+        }
+
+        val params = layoutParams ?: return
+        val targetX = resolveTargetRightOffsetPx(currentConfig, screenWidth, root)
+        if (params.x != targetX) {
+            params.x = targetX
+            runCatching {
+                windowManager.updateViewLayout(root, params)
+            }
+        }
+    }
+
+    private fun readRightClusterLeftPx(
+        sbRoot: AccessibilityNodeInfo,
+        screenWidth: Int,
+        rect: Rect
+    ): Int? {
+        val minValidLeft = screenWidth / 2
+        val itemLefts = mutableListOf<Int>()
+
+        for (id in listOf(ID_STATUS_ICONS, ID_BATTERY)) {
+            val nodes = runCatching { sbRoot.findAccessibilityNodeInfosByViewId(id) }.getOrNull().orEmpty()
+            for (node in nodes) {
+                if (!node.isVisibleToUser) continue
+                node.getBoundsInScreen(rect)
+                if (rect.width() > 0 && rect.height() > 0 && rect.left > minValidLeft && rect.right <= screenWidth) {
+                    itemLefts.add(rect.left)
+                }
+            }
+        }
+        if (itemLefts.isNotEmpty()) {
+            return itemLefts.minOrNull()
+        }
+
+        for (fallbackId in listOf(ID_SYSTEM_ICONS, ID_END_SIDE_CONTENT)) {
+            val nodes = runCatching { sbRoot.findAccessibilityNodeInfosByViewId(fallbackId) }.getOrNull().orEmpty()
+            for (node in nodes) {
+                if (!node.isVisibleToUser) continue
+                node.getBoundsInScreen(rect)
+                if (rect.width() > 0 && rect.height() > 0 && rect.left > minValidLeft && rect.right <= screenWidth) {
+                    return rect.left
+                }
+            }
+        }
+        return null
+    }
+
+    private fun readCenterCutoutRightPx(
+        sbRoot: AccessibilityNodeInfo,
+        screenWidth: Int,
+        rect: Rect
+    ): Int? {
+        val nodes = runCatching { sbRoot.findAccessibilityNodeInfosByViewId(ID_CUTOUT_SPACE) }.getOrNull().orEmpty()
+        for (node in nodes) {
+            node.getBoundsInScreen(rect)
+            if (rect.width() > 0 && rect.left >= screenWidth / 3 && rect.right <= (screenWidth * 2) / 3) {
+                return rect.right
+            }
+        }
+        val topCutout = windowManager.currentWindowMetrics.windowInsets.displayCutout?.boundingRectTop
+        if (topCutout != null && !topCutout.isEmpty &&
+            topCutout.left >= screenWidth / 3 && topCutout.right <= (screenWidth * 2) / 3
+        ) {
+            return topCutout.right
+        }
+        return null
+    }
+
+    private fun resolveTargetRightOffsetPx(
+        config: SpeedConfig,
+        screenWidth: Int,
+        root: FrameLayout
+    ): Int {
+        val minSafeX = getRightCutoutInsetPx()
+        if (!config.autoAlignStatusBar) {
+            return minSafeX + dpToPx(config.rightOffsetDp)
+        }
+
+        val anchorLeft = lastSystemIconsLeftPx ?: return minSafeX + dpToPx(config.rightOffsetDp)
+        var targetX = (screenWidth - anchorLeft + dpToPx(config.statusBarGapDp)).coerceAtLeast(minSafeX)
+
+        val centerCutoutRight = lastCenterCutoutRightPx
+        if (centerCutoutRight != null && centerCutoutRight in (screenWidth / 3)..((screenWidth * 2) / 3)) {
+            val overlayWidth = root.width.takeIf { it > 0 } ?: dpToPx(56f)
+            val maxSafeX = (screenWidth - centerCutoutRight - overlayWidth - dpToPx(2f)).coerceAtLeast(0)
+            targetX = targetX.coerceAtMost(maxSafeX)
+        }
+        return targetX
     }
 
     private fun applyTextColor(config: SpeedConfig, currentWindows: List<AccessibilityWindowInfo>?) {
@@ -446,6 +665,11 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
+        private const val ID_SYSTEM_ICONS = "com.android.systemui:id/system_icons"
+        private const val ID_STATUS_ICONS = "com.android.systemui:id/statusIcons"
+        private const val ID_BATTERY = "com.android.systemui:id/battery"
+        private const val ID_END_SIDE_CONTENT = "com.android.systemui:id/status_bar_end_side_content"
+        private const val ID_CUTOUT_SPACE = "com.android.systemui:id/cutout_space_view"
         private const val EVENT_THROTTLE_MS = 100L
         private const val COLOR_LIGHT_TEXT = 0xF2FFFFFF.toInt()
         private const val COLOR_DARK_TEXT = 0xDE1A1C1E.toInt()

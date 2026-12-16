@@ -25,11 +25,13 @@ Built with **Jetpack Compose**, **Material 3**, and **Material You** dynamic the
   - Toggleable directional arrows with **Filled (`▼` `▲`, default)** or **Thin (`↓` `↑`)** styles
 - **Status Bar Alignment & Adaptive Styling**
   - **Auto** color mode (adapts to system Light/Dark theme and launcher `WallpaperColors`), plus **White**, **Dark**, and **Dynamic Accent**
-  - Configurable font weight (`Regular`, `Medium`, `SemiBold`), text size (`7.5–14 sp`, default `8.5 sp`), horizontal distance from the right edge (`0–200 dp`, default `137 dp`), and vertical offset (`-8..+8 dp`)
+  - Configurable font weight (`Regular`, `Medium`, `Semi-bold`), text size (`7.5–14 sp`, default `8.5 sp`), horizontal spacing/offset, and vertical alignment (`-8..+8 dp`)
+  - **Adapt to status bar icons** (enabled by default): dynamically shifts horizontal placement in real time as system icons (vibrate/silent, Wi-Fi, cellular, VPN, etc.) appear or disappear, with configurable spacing (`0–24 dp`, default `6 dp`) and a manual right-edge offset fallback (`0–200 dp`)
   - Interactive **Live Status Bar Preview** inside the app
 - **Smart Visibility & Quick Settings Tile**
   - Automatically hides when the **notification shade or Quick Settings** are pulled down (status bar only)
   - **Show on lock screen** toggle (disabled by default)
+  - **Hide when offline** (enabled by default): hides the indicator when there is no validated Wi-Fi or mobile internet connection
   - **Hide when idle** (`< 1 KB/s`)
   - Automatically hides in **fullscreen** (when the system status bar disappears)
   - Configurable refresh interval (`1 s`, `2 s`, `3 s`)
@@ -80,7 +82,7 @@ If you download and install the APK directly on your device:
    - Return to **Network Speed Indicator** and tap **App info** (or open **Settings → Apps → Network Speed Indicator**).
    - Tap the **`⋮`** menu in the top-right corner → **Allow restricted settings** and confirm with your PIN or biometrics.
    - Return to **Settings → Accessibility** and enable **Network Speed Indicator**.
-3. Adjust **Distance from right edge** in **Network Speed Indicator** if needed to align the indicator cleanly next to your system icons.
+3. Adjust **Spacing from system icons** (or disable auto-alignment to adjust **Distance from right edge**) in **Network Speed Indicator** if needed.
 
 ---
 

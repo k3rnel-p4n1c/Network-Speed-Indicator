@@ -25,11 +25,13 @@ Sviluppata con **Jetpack Compose**, **Material 3** e temi dinamici **Material Yo
   - Frecce attivabili/disattivabili con stile **Piene (`▼` `▲`, predefinito)** o **Sottili (`↓` `↑`)**
 - **Allineamento Status Bar e stile adattivo**
   - Colore **Auto** (si adatta a tema chiaro/scuro e colori dello sfondo sul launcher), oppure **Bianco**, **Scuro** e **Dinamico**
-  - Regolazione di spessore font (`Normale`, `Medio`, `SemiBold`), dimensione (`7.5–14 sp`, predefinita `8.5 sp`), distanza dal bordo destro (`0–200 dp`, predefinita `137 dp`) e allineamento verticale (`-8..+8 dp`)
+  - Regolazione di spessore font (`Normale`, `Medio`, `Semi-bold`), dimensione (`7.5–14 sp`, predefinita `8.5 sp`), spaziatura/margine orizzontale e allineamento verticale (`-8..+8 dp`)
+  - **Adatta alle icone di sistema** (attivo di default): sposta dinamicamente l'indicatore in tempo reale quando compaiono o scompaiono icone nella status bar (vibrazione/silenzioso, Wi-Fi, rete cellulare, VPN, ecc.), con distanza configurabile (`0–24 dp`, predefinita `6 dp`) e fallback manuale dal bordo destro (`0–200 dp`)
   - **Anteprima live della status bar** integrata nell'app
 - **Visibilità intelligente e Tile Quick Settings**
   - Si nasconde automaticamente quando **abbassi la tendina delle notifiche o i Quick Settings** (visibile solo nella status bar)
   - Toggle **Mostra nella schermata di blocco** (disattivato di default)
+  - **Nascondi senza internet** (attivo di default): nasconde l'indicatore quando non c'è connessione Wi-Fi o dati validata
   - **Nascondi se inattivo** (`< 1 KB/s`)
   - Si nasconde automaticamente **a schermo intero** (quando la status bar di sistema scompare)
   - Frequenza di aggiornamento configurabile (`1 s`, `2 s`, `3 s`)
@@ -80,7 +82,7 @@ Se scarichi e installi l'APK direttamente dal telefono:
    - Torna in **Network Speed Indicator** e tocca **Info app** (oppure **Impostazioni → App → Network Speed Indicator**).
    - Tocca il menu **`⋮`** in alto a destra → **Consenti impostazioni con restrizioni** e conferma con PIN o impronta.
    - Torna in **Impostazioni → Accessibilità** e attiva **Network Speed Indicator**.
-3. Se necessario, regola lo slider **Distanza dal bordo destro** dentro **Network Speed Indicator** osservando la status bar reale.
+3. Se necessario, regola lo slider **Distanza dalle icone di sistema** (oppure disattiva l'adattamento automatico per regolare la distanza manuale dal bordo destro) dentro **Network Speed Indicator**.
 
 ---
 

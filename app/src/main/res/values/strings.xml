@@ -57,13 +57,18 @@
     <string name="weight_medium">Medium</string>
     <string name="weight_semibold">Semi-bold</string>
     <string name="text_size_label">Text size</string>
+    <string name="auto_align_sb_title">Adapt to status bar icons</string>
+    <string name="auto_align_sb_desc">Automatically shift position as system icons appear or disappear</string>
+    <string name="sb_gap_label">Spacing from system icons</string>
     <string name="right_offset_label">Distance from right edge</string>
-    <string name="right_offset_hint">Adjust to align cleanly to the left of Wi-Fi, 5G &amp; battery icons</string>
+    <string name="right_offset_hint">Manual fallback when automatic status bar alignment is off</string>
     <string name="vertical_offset_label">Vertical fine-tuning</string>
 
     <string name="section_behavior">Behavior</string>
     <string name="hide_idle_title">Hide when idle</string>
     <string name="hide_idle_desc">Hide indicator when traffic is under 1 KB/s</string>
+    <string name="hide_offline_title">Hide when offline</string>
+    <string name="hide_offline_desc">Hide indicator when there is no Wi-Fi or mobile internet connection</string>
     <string name="show_lockscreen_title">Show on lock screen</string>
     <string name="show_lockscreen_desc">Display speed indicator while the device is locked</string>
     <string name="refresh_interval_label">Refresh interval</string>

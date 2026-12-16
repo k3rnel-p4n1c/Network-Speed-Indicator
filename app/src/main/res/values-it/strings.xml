@@ -57,13 +57,18 @@
     <string name="weight_medium">Medio</string>
     <string name="weight_semibold">Semi-bold</string>
     <string name="text_size_label">Dimensione testo</string>
+    <string name="auto_align_sb_title">Adatta alle icone di sistema</string>
+    <string name="auto_align_sb_desc">Sposta automaticamente l\'indicatore quando compaiono o scompaiono icone nella status bar</string>
+    <string name="sb_gap_label">Distanza dalle icone di sistema</string>
     <string name="right_offset_label">Distanza dal bordo destro</string>
-    <string name="right_offset_hint">Regola per allineare l\'indicatore a sinistra di Wi-Fi, 5G e batteria</string>
+    <string name="right_offset_hint">Posizione manuale usata quando l\'allineamento automatico è disattivato</string>
     <string name="vertical_offset_label">Allineamento verticale</string>
 
     <string name="section_behavior">Comportamento</string>
     <string name="hide_idle_title">Nascondi se inattivo</string>
     <string name="hide_idle_desc">Nasconde l\'indicatore sotto 1 KB/s di traffico</string>
+    <string name="hide_offline_title">Nascondi senza internet</string>
+    <string name="hide_offline_desc">Nasconde l\'indicatore quando non c\'è connessione Wi-Fi o dati</string>
     <string name="show_lockscreen_title">Mostra nella schermata di blocco</string>
     <string name="show_lockscreen_desc">Mostra l\'indicatore anche quando il dispositivo è bloccato</string>
     <string name="refresh_interval_label">Frequenza aggiornamento</string>

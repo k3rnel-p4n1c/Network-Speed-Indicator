@@ -32,9 +32,12 @@ data class SpeedConfig(
     val colorMode: ColorMode = ColorMode.AUTO,
     val fontWeight: WeightOption = WeightOption.MEDIUM,
     val textSizeSp: Float = 8.5f,
+    val autoAlignStatusBar: Boolean = true,
+    val statusBarGapDp: Float = 6f,
     val rightOffsetDp: Float = 137f,
     val verticalOffsetDp: Float = 0f,
     val hideWhenIdle: Boolean = false,
+    val hideWhenOffline: Boolean = true,
     val showOnLockscreen: Boolean = false,
     val updateIntervalMs: Long = 1000L
 )
@@ -84,9 +87,12 @@ class SpeedPreferences(context: Context) {
             colorMode = enumValueOrDefault(prefs.getString(KEY_COLOR_MODE, null), ColorMode.AUTO),
             fontWeight = enumValueOrDefault(prefs.getString(KEY_FONT_WEIGHT, null), WeightOption.MEDIUM),
             textSizeSp = prefs.getFloat(KEY_TEXT_SIZE_SP, 8.5f).coerceIn(7.5f, 14.0f),
+            autoAlignStatusBar = prefs.getBoolean(KEY_AUTO_ALIGN_SB, true),
+            statusBarGapDp = prefs.getFloat(KEY_SB_GAP_DP, 6f).coerceIn(0f, 24f),
             rightOffsetDp = prefs.getFloat(KEY_RIGHT_OFFSET_DP, 137f).coerceIn(0f, 200f),
             verticalOffsetDp = prefs.getFloat(KEY_VERTICAL_OFFSET_DP, 0f).coerceIn(-8f, 8f),
             hideWhenIdle = prefs.getBoolean(KEY_HIDE_IDLE, false),
+            hideWhenOffline = prefs.getBoolean(KEY_HIDE_OFFLINE, true),
             showOnLockscreen = prefs.getBoolean(KEY_SHOW_LOCKSCREEN, false),
             updateIntervalMs = prefs.getLong(KEY_INTERVAL_MS, 1000L).coerceIn(1000L, 3000L)
         )
@@ -105,9 +111,12 @@ class SpeedPreferences(context: Context) {
             .putString(KEY_COLOR_MODE, cfg.colorMode.name)
             .putString(KEY_FONT_WEIGHT, cfg.fontWeight.name)
             .putFloat(KEY_TEXT_SIZE_SP, cfg.textSizeSp)
+            .putBoolean(KEY_AUTO_ALIGN_SB, cfg.autoAlignStatusBar)
+            .putFloat(KEY_SB_GAP_DP, cfg.statusBarGapDp)
             .putFloat(KEY_RIGHT_OFFSET_DP, cfg.rightOffsetDp)
             .putFloat(KEY_VERTICAL_OFFSET_DP, cfg.verticalOffsetDp)
             .putBoolean(KEY_HIDE_IDLE, cfg.hideWhenIdle)
+            .putBoolean(KEY_HIDE_OFFLINE, cfg.hideWhenOffline)
             .putBoolean(KEY_SHOW_LOCKSCREEN, cfg.showOnLockscreen)
             .putLong(KEY_INTERVAL_MS, cfg.updateIntervalMs)
             .apply()
@@ -131,9 +140,12 @@ class SpeedPreferences(context: Context) {
         private const val KEY_COLOR_MODE = "color_mode"
         private const val KEY_FONT_WEIGHT = "font_weight"
         private const val KEY_TEXT_SIZE_SP = "text_size_sp"
+        private const val KEY_AUTO_ALIGN_SB = "auto_align_sb"
+        private const val KEY_SB_GAP_DP = "sb_gap_dp"
         private const val KEY_RIGHT_OFFSET_DP = "right_offset_dp"
         private const val KEY_VERTICAL_OFFSET_DP = "vertical_offset_dp"
         private const val KEY_HIDE_IDLE = "hide_idle"
+        private const val KEY_HIDE_OFFLINE = "hide_offline"
         private const val KEY_SHOW_LOCKSCREEN = "show_lockscreen"
         private const val KEY_INTERVAL_MS = "interval_ms"
     }

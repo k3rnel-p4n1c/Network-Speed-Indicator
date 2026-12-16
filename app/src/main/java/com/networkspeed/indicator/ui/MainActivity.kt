@@ -317,16 +317,36 @@ private fun MainScreen(preferences: SpeedPreferences) {
                     )
 
                     Spacer(Modifier.height(6.dp))
-                    SliderRow(
-                        title = stringResource(R.string.right_offset_label),
-                        subtitle = stringResource(R.string.right_offset_hint),
-                        valueLabel = "${config.rightOffsetDp.roundToInt()} dp",
-                        value = config.rightOffsetDp,
-                        valueRange = 0f..200f,
-                        onValueChange = { v ->
-                            preferences.update { it.copy(rightOffsetDp = v.roundToInt().toFloat()) }
-                        }
+                    SwitchRow(
+                        title = stringResource(R.string.auto_align_sb_title),
+                        subtitle = stringResource(R.string.auto_align_sb_desc),
+                        checked = config.autoAlignStatusBar,
+                        onCheckedChange = { checked -> preferences.update { it.copy(autoAlignStatusBar = checked) } }
                     )
+
+                    Spacer(Modifier.height(6.dp))
+                    if (config.autoAlignStatusBar) {
+                        SliderRow(
+                            title = stringResource(R.string.sb_gap_label),
+                            valueLabel = "${config.statusBarGapDp.roundToInt()} dp",
+                            value = config.statusBarGapDp,
+                            valueRange = 0f..24f,
+                            onValueChange = { v ->
+                                preferences.update { it.copy(statusBarGapDp = v.roundToInt().toFloat()) }
+                            }
+                        )
+                    } else {
+                        SliderRow(
+                            title = stringResource(R.string.right_offset_label),
+                            subtitle = stringResource(R.string.right_offset_hint),
+                            valueLabel = "${config.rightOffsetDp.roundToInt()} dp",
+                            value = config.rightOffsetDp,
+                            valueRange = 0f..200f,
+                            onValueChange = { v ->
+                                preferences.update { it.copy(rightOffsetDp = v.roundToInt().toFloat()) }
+                            }
+                        )
+                    }
 
                     Spacer(Modifier.height(6.dp))
                     SliderRow(
@@ -348,6 +368,14 @@ private fun MainScreen(preferences: SpeedPreferences) {
                         subtitle = stringResource(R.string.hide_idle_desc),
                         checked = config.hideWhenIdle,
                         onCheckedChange = { checked -> preferences.update { it.copy(hideWhenIdle = checked) } }
+                    )
+
+                    SettingsDivider()
+                    SwitchRow(
+                        title = stringResource(R.string.hide_offline_title),
+                        subtitle = stringResource(R.string.hide_offline_desc),
+                        checked = config.hideWhenOffline,
+                        onCheckedChange = { checked -> preferences.update { it.copy(hideWhenOffline = checked) } }
                     )
 
                     SettingsDivider()

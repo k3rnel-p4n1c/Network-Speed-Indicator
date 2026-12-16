@@ -114,7 +114,7 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
 
         override fun onLost(network: Network) {
             serviceScope.launch {
-                isInternetConnected = checkInternetConnected()
+                isInternetConnected = checkInternetConnected(excludingNetwork = network)
                 updateOverlayState()
                 scheduleRecheck()
             }
@@ -330,6 +330,9 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
         }
 
         applyTextColor(config, null)
+        if (currentConfig.hideWhenOffline) {
+            isInternetConnected = checkInternetConnected()
+        }
         updateRootVisibility(root)
 
         runCatching {
@@ -362,6 +365,9 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
                     }
 
                     if (root != null) {
+                        if (currentConfig.hideWhenOffline) {
+                            isInternetConnected = checkInternetConnected()
+                        }
                         if (currentConfig.autoAlignStatusBar && !isFullscreenHidden && !isShadeHidden) {
                             val currentWindows = runCatching { windows }.getOrNull()
                             val statusBarWin = currentWindows?.let { findStatusBarWindow(it, getStatusBarHeightPx()) }
@@ -373,7 +379,10 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
                                 )
                             }
                         }
-                        updateRootVisibility(root)
+                        if (currentConfig.hideWhenOffline) {
+            isInternetConnected = checkInternetConnected()
+        }
+        updateRootVisibility(root)
                     }
                 } else {
                     root?.visibility = View.GONE
@@ -436,6 +445,9 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
             }
         }
 
+        if (currentConfig.hideWhenOffline) {
+            isInternetConnected = checkInternetConnected()
+        }
         updateRootVisibility(root)
     }
 
@@ -456,8 +468,9 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun checkInternetConnected(): Boolean {
+    private fun checkInternetConnected(excludingNetwork: Network? = null): Boolean {
         val active = connectivityManager.activeNetwork ?: return false
+        if (active == excludingNetwork) return false
         val caps = connectivityManager.getNetworkCapabilities(active) ?: return false
         return isValidInternetCapabilities(caps)
     }

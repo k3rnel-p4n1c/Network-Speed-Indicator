@@ -1,9 +1,3 @@
-<div align="right">
-
-🌐 **[🇮🇹 IT](README.it.md)** | **[🇬🇧 ENG](README.md)**
-
-</div>
-
 # Network Speed Indicator
 
 A lightweight, native Android app (Android 14–17) that displays live upload and download speeds directly inside the **top-right corner of the status bar**, positioned cleanly to the left of the existing system icons (Wi-Fi, cellular signal, and battery).
@@ -132,8 +126,7 @@ Network-Speed-Indicator/
 ├── settings.gradle.kts
 ├── gradle.properties
 ├── LICENSE
-├── README.md
-└── README.it.md
+└── README.md
 ```
 
 ---

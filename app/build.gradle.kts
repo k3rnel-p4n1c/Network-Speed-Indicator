@@ -15,8 +15,8 @@ android {
         applicationId = "com.networkspeed.indicator"
         minSdk = 34
         targetSdk = 37
-        versionCode = 12
-        versionName = "12"
+        versionCode = 13
+        versionName = "13"
     }
 
     buildTypes {

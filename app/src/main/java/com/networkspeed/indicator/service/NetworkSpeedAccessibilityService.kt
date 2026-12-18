@@ -238,6 +238,9 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
             delay(120L)
             lastEventProcessMs = SystemClock.elapsedRealtime()
             updateOverlayState()
+            delay(350L)
+            lastEventProcessMs = SystemClock.elapsedRealtime()
+            updateOverlayState()
         }
     }
 
@@ -365,24 +368,7 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
                     }
 
                     if (root != null) {
-                        if (currentConfig.hideWhenOffline) {
-                            isInternetConnected = checkInternetConnected()
-                        }
-                        if (currentConfig.autoAlignStatusBar && !isFullscreenHidden && !isShadeHidden) {
-                            val currentWindows = runCatching { windows }.getOrNull()
-                            val statusBarWin = currentWindows?.let { findStatusBarWindow(it, getStatusBarHeightPx()) }
-                            if (statusBarWin != null) {
-                                updateAutoAnchorFromStatusBar(
-                                    statusBarWin = statusBarWin,
-                                    screenWidth = windowManager.currentWindowMetrics.bounds.width(),
-                                    root = root
-                                )
-                            }
-                        }
-                        if (currentConfig.hideWhenOffline) {
-            isInternetConnected = checkInternetConnected()
-        }
-        updateRootVisibility(root)
+                        updateOverlayState()
                     }
                 } else {
                     root?.visibility = View.GONE
@@ -421,7 +407,7 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
             }
 
             // Always hide in fullscreen when the system status bar disappears
-            val statusBarWin = findStatusBarWindow(currentWindows, statusBarHeight)
+            val statusBarWin = findStatusBarWindow(currentWindows, statusBarHeight, screenWidth)
             val hasTopSystemBar = statusBarWin != null
             if (hasTopSystemBar) {
                 seenSystemStatusBar = true
@@ -488,13 +474,17 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
 
     private fun findStatusBarWindow(
         currentWindows: List<AccessibilityWindowInfo>,
-        statusBarHeight: Int
+        statusBarHeight: Int,
+        screenWidth: Int
     ): AccessibilityWindowInfo? {
         val rect = Rect()
+        val minBarWidth = (screenWidth * 0.50f).toInt()
         return currentWindows.firstOrNull { win ->
             if (win.type != AccessibilityWindowInfo.TYPE_SYSTEM) return@firstOrNull false
             win.getBoundsInScreen(rect)
-            rect.top <= 4 && rect.height() in 1..(statusBarHeight * 3)
+            rect.top <= 4 &&
+                rect.height() in 1..(statusBarHeight * 3) &&
+                rect.width() >= minBarWidth
         }
     }
 

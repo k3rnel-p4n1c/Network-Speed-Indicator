@@ -49,9 +49,15 @@ object SpeedFormatter {
         }
     }
 
-    fun formatOverlayLines(rxBytesPerSec: Long, txBytesPerSec: Long, config: SpeedConfig): FormattedLines {
-        val dlPrefix = if (config.showArrows) "${config.arrowStyle.down} " else ""
-        val ulPrefix = if (config.showArrows) "${config.arrowStyle.up} " else ""
+    fun formatOverlayLines(
+        rxBytesPerSec: Long,
+        txBytesPerSec: Long,
+        config: SpeedConfig,
+        tightArrow: Boolean = false
+    ): FormattedLines {
+        val separator = if (tightArrow) "" else " "
+        val dlPrefix = if (config.showArrows) "${config.arrowStyle.down}$separator" else ""
+        val ulPrefix = if (config.showArrows) "${config.arrowStyle.up}$separator" else ""
 
         val dlText = "$dlPrefix${formatSingle(rxBytesPerSec, config)}"
         val ulText = "$ulPrefix${formatSingle(txBytesPerSec, config)}"

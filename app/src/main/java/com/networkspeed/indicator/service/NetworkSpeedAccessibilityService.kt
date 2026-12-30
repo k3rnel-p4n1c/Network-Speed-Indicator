@@ -76,6 +76,8 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
     private var lastAppliedColor: Int? = null
     private var lastSystemIconsLeftPx: Int? = null
     private var lastCenterCutoutRightPx: Int? = null
+    private var lastRxBytesPerSec: Long = 0L
+    private var lastTxBytesPerSec: Long = 0L
     private var screenReceiverRegistered = false
     private var networkCallbackRegistered = false
     private var lastEventProcessMs = 0L
@@ -319,28 +321,21 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
         val bottomView = bottomTextView ?: return
 
         params.height = getStatusBarHeightPx()
-        params.x = resolveTargetRightOffsetPx(
-            config = config,
-            screenWidth = windowManager.currentWindowMetrics.bounds.width(),
-            root = root
-        )
         params.y = dpToPx(config.verticalOffsetDp)
 
         val typeface = Typeface.create(Typeface.SANS_SERIF, config.fontWeight.cssWeight, false)
         listOf(topView, bottomView).forEach { tv ->
             tv.typeface = typeface
             tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, config.textSizeSp)
+            tv.textScaleX = 1f
         }
 
         applyTextColor(config, null)
         if (currentConfig.hideWhenOffline) {
             isInternetConnected = checkInternetConnected()
         }
+        renderSpeedOverlay(forceLayoutUpdate = true)
         updateRootVisibility(root)
-
-        runCatching {
-            windowManager.updateViewLayout(root, params)
-        }
     }
 
     private fun startSamplingLoop() {
@@ -353,22 +348,12 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
                 if (currentConfig.isEnabled && powerManager.isInteractive) {
                     val sample = speedMonitor.sample(currentConfig.updateIntervalMs)
                     isIdleHidden = currentConfig.hideWhenIdle && sample.totalBytesPerSec < 1000L
-
-                    val lines = SpeedFormatter.formatOverlayLines(
-                        rxBytesPerSec = sample.rxBytesPerSec,
-                        txBytesPerSec = sample.txBytesPerSec,
-                        config = currentConfig
-                    )
-                    topTextView?.text = lines.topLine
-                    if (lines.bottomLine != null) {
-                        bottomTextView?.visibility = View.VISIBLE
-                        bottomTextView?.text = lines.bottomLine
-                    } else {
-                        bottomTextView?.visibility = View.GONE
-                    }
+                    lastRxBytesPerSec = sample.rxBytesPerSec
+                    lastTxBytesPerSec = sample.txBytesPerSec
 
                     if (root != null) {
-                        updateOverlayState()
+                        updateOverlayState(renderText = false)
+                        renderSpeedOverlay()
                     }
                 } else {
                     root?.visibility = View.GONE
@@ -379,7 +364,7 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun updateOverlayState() {
+    private fun updateOverlayState(renderText: Boolean = true) {
         val root = overlayRoot ?: return
         val statusBarHeight = getStatusBarHeightPx()
         val screenBounds = windowManager.currentWindowMetrics.bounds
@@ -412,7 +397,7 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
             if (hasTopSystemBar) {
                 seenSystemStatusBar = true
                 if (currentConfig.autoAlignStatusBar) {
-                    updateAutoAnchorFromStatusBar(statusBarWin!!, screenWidth, root)
+                    updateAutoAnchorFromStatusBar(statusBarWin!!, screenWidth)
                 }
             }
             val hasFullscreenApp = currentWindows.any { win ->
@@ -433,6 +418,9 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
 
         if (currentConfig.hideWhenOffline) {
             isInternetConnected = checkInternetConnected()
+        }
+        if (renderText) {
+            renderSpeedOverlay()
         }
         updateRootVisibility(root)
     }
@@ -490,8 +478,7 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
 
     private fun updateAutoAnchorFromStatusBar(
         statusBarWin: AccessibilityWindowInfo,
-        screenWidth: Int,
-        root: FrameLayout
+        screenWidth: Int
     ) {
         val sbRoot = statusBarWin.root ?: return
         val rect = Rect()
@@ -505,15 +492,151 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
         if (cutoutRight != null) {
             lastCenterCutoutRightPx = cutoutRight
         }
+    }
 
+    private fun renderSpeedOverlay(forceLayoutUpdate: Boolean = false) {
+        val root = overlayRoot ?: return
         val params = layoutParams ?: return
-        val targetX = resolveTargetRightOffsetPx(currentConfig, screenWidth, root)
-        if (params.x != targetX) {
-            params.x = targetX
-            runCatching {
-                windowManager.updateViewLayout(root, params)
+        val topView = topTextView ?: return
+        val bottomView = bottomTextView ?: return
+        val config = currentConfig
+
+        val screenWidth = windowManager.currentWindowMetrics.bounds.width()
+        val anchorLeft = lastSystemIconsLeftPx
+        val centerCutoutRight = lastCenterCutoutRightPx
+        val minSafeX = getRightCutoutInsetPx()
+
+        if (!config.autoAlignStatusBar || anchorLeft == null) {
+            applyFormattedLines(
+                topView = topView,
+                bottomView = bottomView,
+                config = config,
+                tightArrow = false,
+                textSizeSp = config.textSizeSp,
+                textScaleX = 1f
+            )
+            val targetX = minSafeX + dpToPx(config.rightOffsetDp)
+            if (forceLayoutUpdate || params.x != targetX) {
+                params.x = targetX
+                runCatching { windowManager.updateViewLayout(root, params) }
+            }
+            return
+        }
+
+        val safeLeftBound = if (centerCutoutRight != null &&
+            centerCutoutRight in (screenWidth / 3)..((screenWidth * 2) / 3)
+        ) {
+            centerCutoutRight + dpToPx(1f)
+        } else {
+            getLeftCutoutInsetPx()
+        }
+
+        val configuredGap = dpToPx(config.statusBarGapDp)
+        val minGap = dpToPx(2f).coerceAtMost(configuredGap)
+        val maxBudget = (anchorLeft - minGap - safeLeftBound).coerceAtLeast(dpToPx(18f))
+
+        // Try progressively more compact representations before scaling text down.
+        val candidates = buildList {
+            add(config to false)
+            if (config.showArrows) add(config to true)
+            if (!config.compactUnit) {
+                val compactCfg = config.copy(compactUnit = true)
+                add(compactCfg to false)
+                if (config.showArrows) add(compactCfg to true)
             }
         }
+
+        var fittedWidth = 0
+        var fitted = false
+        for ((candidateCfg, tight) in candidates) {
+            applyFormattedLines(
+                topView = topView,
+                bottomView = bottomView,
+                config = candidateCfg,
+                tightArrow = tight,
+                textSizeSp = config.textSizeSp,
+                textScaleX = 1f
+            )
+            fittedWidth = measureOverlayWidthPx(root)
+            if (fittedWidth <= maxBudget) {
+                fitted = true
+                break
+            }
+        }
+
+        if (!fitted) {
+            val compactCfg = if (config.compactUnit) config else config.copy(compactUnit = true)
+            var fittedSp = (config.textSizeSp * (maxBudget.toFloat() / fittedWidth.coerceAtLeast(1)) * 0.96f)
+                .coerceIn(MIN_ADAPTIVE_TEXT_SP, config.textSizeSp)
+            applyFormattedLines(
+                topView = topView,
+                bottomView = bottomView,
+                config = compactCfg,
+                tightArrow = config.showArrows,
+                textSizeSp = fittedSp,
+                textScaleX = 1f
+            )
+            fittedWidth = measureOverlayWidthPx(root)
+
+            var steps = 0
+            while (fittedWidth > maxBudget && fittedSp > MIN_ADAPTIVE_TEXT_SP && steps < 6) {
+                fittedSp = (fittedSp - 0.4f).coerceAtLeast(MIN_ADAPTIVE_TEXT_SP)
+                listOf(topView, bottomView).forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_SP, fittedSp) }
+                fittedWidth = measureOverlayWidthPx(root)
+                steps++
+            }
+
+            if (fittedWidth > maxBudget) {
+                val scaleX = ((maxBudget.toFloat() / fittedWidth.coerceAtLeast(1)) * 0.96f)
+                    .coerceIn(MIN_ADAPTIVE_SCALE_X, 1.0f)
+                listOf(topView, bottomView).forEach { it.textScaleX = scaleX }
+                fittedWidth = measureOverlayWidthPx(root)
+            }
+        }
+
+        val availableSpace = (anchorLeft - safeLeftBound - fittedWidth).coerceAtLeast(0)
+        val actualGap = availableSpace.coerceAtMost(configuredGap)
+        val targetX = (screenWidth - anchorLeft + actualGap).coerceAtLeast(minSafeX)
+        if (forceLayoutUpdate || params.x != targetX) {
+            params.x = targetX
+            runCatching { windowManager.updateViewLayout(root, params) }
+        }
+    }
+
+    private fun applyFormattedLines(
+        topView: TextView,
+        bottomView: TextView,
+        config: SpeedConfig,
+        tightArrow: Boolean,
+        textSizeSp: Float,
+        textScaleX: Float
+    ) {
+        val lines = SpeedFormatter.formatOverlayLines(
+            rxBytesPerSec = lastRxBytesPerSec,
+            txBytesPerSec = lastTxBytesPerSec,
+            config = config,
+            tightArrow = tightArrow
+        )
+        topView.text = lines.topLine
+        topView.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp)
+        topView.textScaleX = textScaleX
+
+        if (lines.bottomLine != null) {
+            bottomView.visibility = View.VISIBLE
+            bottomView.text = lines.bottomLine
+            bottomView.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp)
+            bottomView.textScaleX = textScaleX
+        } else {
+            bottomView.visibility = View.GONE
+        }
+    }
+
+    private fun measureOverlayWidthPx(root: FrameLayout): Int {
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            View.MeasureSpec.makeMeasureSpec(getStatusBarHeightPx(), View.MeasureSpec.AT_MOST)
+        )
+        return root.measuredWidth
     }
 
     private fun readRightClusterLeftPx(
@@ -570,28 +693,6 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
             return topCutout.right
         }
         return null
-    }
-
-    private fun resolveTargetRightOffsetPx(
-        config: SpeedConfig,
-        screenWidth: Int,
-        root: FrameLayout
-    ): Int {
-        val minSafeX = getRightCutoutInsetPx()
-        if (!config.autoAlignStatusBar) {
-            return minSafeX + dpToPx(config.rightOffsetDp)
-        }
-
-        val anchorLeft = lastSystemIconsLeftPx ?: return minSafeX + dpToPx(config.rightOffsetDp)
-        var targetX = (screenWidth - anchorLeft + dpToPx(config.statusBarGapDp)).coerceAtLeast(minSafeX)
-
-        val centerCutoutRight = lastCenterCutoutRightPx
-        if (centerCutoutRight != null && centerCutoutRight in (screenWidth / 3)..((screenWidth * 2) / 3)) {
-            val overlayWidth = root.width.takeIf { it > 0 } ?: dpToPx(56f)
-            val maxSafeX = (screenWidth - centerCutoutRight - overlayWidth - dpToPx(2f)).coerceAtLeast(0)
-            targetX = targetX.coerceAtMost(maxSafeX)
-        }
-        return targetX
     }
 
     private fun applyTextColor(config: SpeedConfig, currentWindows: List<AccessibilityWindowInfo>?) {
@@ -658,6 +759,13 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
         return insets.right
     }
 
+    private fun getLeftCutoutInsetPx(): Int {
+        val insets = windowManager.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(
+            WindowInsets.Type.displayCutout()
+        )
+        return insets.left
+    }
+
     private fun dpToPx(dp: Float): Int {
         return TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_DIP,
@@ -674,6 +782,8 @@ class NetworkSpeedAccessibilityService : AccessibilityService() {
         private const val ID_END_SIDE_CONTENT = "com.android.systemui:id/status_bar_end_side_content"
         private const val ID_CUTOUT_SPACE = "com.android.systemui:id/cutout_space_view"
         private const val EVENT_THROTTLE_MS = 100L
+        private const val MIN_ADAPTIVE_TEXT_SP = 5.5f
+        private const val MIN_ADAPTIVE_SCALE_X = 0.60f
         private const val COLOR_LIGHT_TEXT = 0xF2FFFFFF.toInt()
         private const val COLOR_DARK_TEXT = 0xDE1A1C1E.toInt()
 
